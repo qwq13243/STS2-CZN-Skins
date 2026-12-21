@@ -1,6 +1,6 @@
 # 卡厄思梦境 × 杀戮尖塔 2｜五款职业皮肤
 
-[前往下载页](https://github.com/qwq13243/STS2-CZN-Skins/releases/latest)
+[前往下载页](https://github.com/qwq13243/STS2-CZN-Skins/releases/latest) · [制作工作流与工具](workflow/) · [可复制的 Prompt](workflow/shared/prompt.txt)
 
 五个独立安装包，可单独下载，也可以一起使用。储君的两套服装都在同一个包里。
 
