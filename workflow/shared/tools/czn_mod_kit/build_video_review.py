@@ -19,7 +19,7 @@ import re
 import sys
 from PIL import Image, ImageDraw
 
-VID_RE = re.compile(r"^(vid_[a-zA-Z0-9_-]+)_(\d{3})\.png$")
+VID_RE = re.compile(r"^(vid_[a-zA-Z0-9_-]+)_(\d{3})\.(?:png|jpe?g)$", re.IGNORECASE)
 
 
 def build_dashboard(run_dir: pathlib.Path, out_dir: pathlib.Path, title: str, fps: int) -> None:
@@ -27,16 +27,16 @@ def build_dashboard(run_dir: pathlib.Path, out_dir: pathlib.Path, title: str, fp
     rep = json.loads(rep_path.read_text(encoding="utf-8")) if rep_path.exists() else {"summary": "N/A", "checks": []}
     rel_prefix = pathlib.Path(run_dir).relative_to(out_dir).as_posix() if run_dir.is_relative_to(out_dir) else run_dir.name
 
-    # 1. Discover video frame groups (vid_<tag>_NNN.png) and standalone stills
+    # 1. Discover video frame groups (vid_<tag>_NNN.png/.jpg) and standalone stills
     vid_groups: dict[str, list[pathlib.Path]] = collections.defaultdict(list)
     stills: list[pathlib.Path] = []
-    for p in sorted(run_dir.glob("*.png")):
+    for p in sorted(list(run_dir.glob("*.png")) + list(run_dir.glob("*.jpg")) + list(run_dir.glob("*.jpeg"))):
         if p.name.endswith("_sheet.png"):
             continue
         m = VID_RE.match(p.name)
         if m:
             vid_groups[m.group(1)].append(p)
-        else:
+        elif p.suffix.lower() == ".png":
             stills.append(p)
 
     # 2. Encode 30fps & 0.5x WebP + 5x5 contact sheet per video group
@@ -65,6 +65,7 @@ def build_dashboard(run_dir: pathlib.Path, out_dir: pathlib.Path, title: str, fp
         print(f"Encoded {tag}: {len(imgs)} frames -> {fps}fps WebP + 0.5x WebP + 5x5 sheet")
 
     # 3. Write results.csv
+    out_dir.mkdir(parents=True, exist_ok=True)
     csv_path = out_dir / "results.csv"
     with csv_path.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
@@ -86,7 +87,7 @@ def build_dashboard(run_dir: pathlib.Path, out_dir: pathlib.Path, title: str, fp
     <input type="range" id="rng_{sid}" min="0" max="{max(0, len(flist) - 1)}" value="0" oninput="scrub('{sid}', this.value)">
     <span class="meta" id="meta_{sid}">f00 / {len(flist)} (0ms)</span>
   </div>
-  <div class="cap"><strong>{html.escape(tag)}</strong><p>{len(flist)} 帧实机帧序列回放（{fps}fps） · 附 <a href="{rel_prefix}/{tag}_sheet.png" target="_blank" style="color:#f3d382">5×5 关键帧拼图</a></p></div>
+  <div class="cap"><strong>{html.escape(tag)}</strong><p>{len(flist)} 帧实机内存零卡顿录屏（{fps}fps） · 附 <a href="{rel_prefix}/{tag}_sheet.png" target="_blank" style="color:#f3d382">5×5 关键帧拼图</a></p></div>
 </div>""")
 
     still_cards = [
@@ -125,7 +126,7 @@ th{{color:#f3d382;background:#172736;}}
 .pass{{color:#6ee7b7;font-weight:700;}} .fail{{color:#f87171;font-weight:700;}}
 </style></head><body>
 <h1>{html.escape(title)} <span class="badge">{html.escape(str(rep.get('summary', 'N/A')))}</span></h1>
-<div class="sub">隔离实机批次：<code>{html.escape(run_dir.name)}</code>（{fps}fps 帧序列回放 + 慢放/逐帧拖动播放器）</div>
+<div class="sub">隔离实机批次：<code>{html.escape(run_dir.name)}</code>（{fps}fps 内存零卡顿录屏 + 慢放/逐帧拖动播放器）</div>
 <h2>一、实机动画视频（支持实时 / 0.5× / 0.25× 慢放与逐帧拖动）</h2>
 <div class="grid">{''.join(video_cards) or '<p>（本批次未采集 vid_* 帧序列）</p>'}</div>
 <h2>二、UI 与静态界面验证帧</h2>

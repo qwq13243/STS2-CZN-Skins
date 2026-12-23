@@ -1,8 +1,6 @@
 # 02 · CZN → STS2 通用引擎技术架构与避坑蓝图（v2.3 · 终版职业无关）
 
-> 本文保留五个项目的制作记录。涉及的角色工程、参考包及测试驱动需在本地准备，附录中的历史结果仅适用于对应批次。
-
-> [流程导航](../README.md) · [可复制任务模板](prompt.txt)。首版执行完整验收，既有工程按变更范围回归。历史批次仅供对照。
+> 2026-12-16 · [可复制任务模板](prompt.txt)。首版执行完整验收，既有工程按变更范围回归。历史批次仅供对照。
 
 本蓝图沉淀自《杀戮尖塔 2》（v0.115.0 / 皮肤切换器 `Gurio.SkinChanger` 1.0.44–1.0.46）**DahliaDefect**、**DianaSilent** 与 **AdelheidNecrobinder** 完整实机交付，覆盖全部已验证的底层引擎 Hook、共享原生「皮肤」设置页协议、PMA 反预乘与 Alpha 感知乘法材质、Spine 3.8 非标准骨骼/IK/遮罩烘焙、Godot 4.5 `GST2` `.ctex` 生成、去阶梯 30fps 背身与结束回合锁止、单张牌总伤 UG 估值、独立 Harmony ID 音频崩溃防护及全部避坑细节，供后续新角色直接复用零返工。
 
@@ -79,9 +77,9 @@
 ## 02 逐帧网格渲染、PMA 反预乘、Spine 约束、去阶梯 30fps 与彻底去黑框
 
 ### 1. Spine 导出：PMA 反预乘、非标准骨骼/IK/遮罩与去阶梯 30fps 管线
-- **Premultiplied Alpha (PMA) → Straight Alpha 无损转换（必做！根治发灰脏边）**：
-  - CZN 解包的 Spine 图集（`liveevent_*` 大厅、`body`、`backview`、`cfx` 及 `collapse_*.png`）默认多为 PMA，直接送给 Godot 4 `BlendModeEnum.Mix` 会发生双倍预乘，导致角色面部腮红发灰发黑、描边脏暗。
-  - **统一检测与转换配方**：离线遍历全部待打包 `.png`，统计 `1 <= A <= 254` 半透明像素中 `max(R,G,B) > A` 的占比——若 `< 5%`（且半透明像素 ≥ 20）即判定为 PMA，按 `RGB = clamp(round(RGB * 255 / A), 0, 255)` 反预乘为 Straight Alpha（`A == 0` 置 `RGB = 0`）。
+- **Premultiplied Alpha (PMA) → Straight Alpha 无损转换 + RGB 边缘扩张（必做！根治发灰脏边与双线性灰线）**：
+  - CZN 解包的 Spine 图集（`liveevent_*` 大厅、`body`、`backview`、`cfx` 及 `collapse_*.png`）默认多为 PMA，直接送给 Godot 4 `BlendModeEnum.Mix` 会发生双倍预乘，导致角色面部腮红发灰发黑、描边脏暗；若反预乘后直接把 `A == 0` 置纯黑 `(0,0,0)`，GPU `Linear` 双线性过滤会在贴肤半透明边界（如 `r_underlash`/`l_underlash` 下睫毛贴片）拉出肉眼可见的灰黑色细线。
+  - **统一检测与转换配方**：离线遍历全部待打包 `.png`，统计 `5 < A < 240` 半透明像素中 `max(R,G,B) > A + 2` 的占比——若 `< 5%`（且半透明像素 ≥ 20）即判定为 PMA，仅对 `A >= 8` 按 `RGB = clamp(round(RGB * 255 / A), 0, 255)` 无损反预乘（避免 `A=1..7` 量化归黑），再对 `A < 8`（含 `A == 0`）执行 **3 轮 8 邻域 RGB 边缘扩张**（保持原 `Alpha` 通道不变），兼顾零暗缝与不跨图集孤岛串色。
 - **Spine 3.8 非标准骨骼变换与单骨 IK 解算（防大厅头发/饰品拧折）**：
   - 部分 `liveevent_*` 亲密度大厅（如阿黛尔海特 `liveevent_1055.json` 的 7 根刘海骨与 `target2` IK）使用 `transform: "noRotationOrReflection"` 或 `onlyTranslation` 与 1-bone IK。
   - 离线烘焙器**不得**只做普通仿射矩阵连乘，必须按 Spine 3.8 规范完整实现：
@@ -283,7 +281,7 @@ shared/src/Presentation.cs 编译到每个提供者，角色 src 下 VictoryPort
 原生顶栏共享「皮肤」X=318..1588，头像切角色。逐项核对语音语言与音量、技能音量、战斗小人大小与 XY、背身开关/大小/透明度/XY 与实时预览、特效、跳过、双大招阈值与独立冷却、死亡模式、恢复默认。滑块与输入框联动，实时生效、原子保存、重开回读。尾迹间隔、震幅、普通语音间隔留作代码常量。禁 F8 和悬浮按钮。
 
 选人语音跟随局内音量与限幅，戴安娜选人单独补 +6 dB。切到其他角色当帧停旧声，取消延迟重播，快速往返也不串音。只停选人组 czn_selection_voice，保留战斗音频。
-
+ 
 地图小人先裁透明边，在预乘 RGBa 空间做 Lanczos 缩放，仅一次转回直通 Alpha。比对 Alpha 及非透明 RGB，避免重复反预乘。原生覆盖同时保留规范 PNG、原 .png.import 与实际 remap 指向的 GST2 无损 .ctex。核查延迟回调、缓存与 __base__ 还原。
 
 脚底与身体中心分别换算到目标层坐标。地环取脚点，命中、附着和角色中心效果取可见躯干中心。用小怪、大型目标和不同角色倍率截图验证。按 Surface 分 Normal、Additive 和 Alpha 感知 Multiply，对照阿黛海特的颜色修订与原图检查暗边、泛白和黑框。
@@ -299,3 +297,12 @@ shared/src/Presentation.cs 编译到每个提供者，角色 src 下 VictoryPort
 ## 统一战斗构图默认值
 
 统一以达莉安正式配置为基准。战斗小人 100%，背身 150%，小人与背身 X/Y 偏移均为 0。保留各角色脚点、站高校准及设置页调节能力。首次启动和恢复默认使用同一组值，已有个人设置优先。1920×1080 逻辑画布背身缩放 1.05（戴安娜的背身基础倍率由 0.70 调至 0.84，150% 档实际缩放 1.26），锚点 (326.4, 845)。同画幅核对悬停和攻击时背身贴底。
+
+## 2026-12-23 · 六包统一设置页、实时预览防卡死、UG 收招与音频防双响（v2.4）
+
+- **跨 Mod 共享源码禁止同名自定义 Godot 节点子类**：通过 `<Compile Include>` 编入多个 DLL 的共享代码（如 `shared/src/CznSettingsShared.cs`）严禁定义 `class X : CanvasLayer` / `class Y : Node` 自定义 Godot 子类，避免 Godot 4 `ScriptManagerBridge` 跨程序集脚本映射冲突导致 `_Input`/信号失效。实时预览层与小人隐藏监视器一律使用原生 `new CanvasLayer()` / `new Node()` 挂载 `SceneTree.ProcessFrame` 回调，并在回调中边沿轮询 `Input.IsKeyPressed(Key.Escape)`（输入框获焦时亦可退出）、锚点面板隐藏或离树自动回收。
+- **实时预览关闭必须 `Hide + try/catch + finally QueueFree`**：`ClosePreview()` 先隐藏遮罩，再 `try { OnSaveAndSync(); } catch { ... } finally { overlay.QueueFree(); }`，杜绝因上一局残留演员节点异常而将 Layer 110 `MouseFilter = Stop` 全屏遮罩永久锁死；各角色的 `ApplyAllTransformsFromConfig()` 须检查 `IsInsideTree() && !_detached` 并跳过失效实例。
+- **大招剪辑末帧姿态离线审计（防 UG 结束重播待机）**：施工前须离线计算每个本体 `.bin` 末帧与 `idle_f0`/`b_idle_f0` 的顶点 RMS；凡自身已收招回到 `idle` 姿态的剪辑（如艾瑟娅 `ug_defense.bin` 末帧距 `idle_f0` 仅 `0.46px`），必须排除在 `needsTransitionToIdle` 之外，直接无缝衔接 `idle`，严禁硬切 `b_idle` 重播 `b_idle_to_idle`。
+- **多段格挡 UG 防叠盾与零逐帧 GC 抖动**：UG 揭幕保护窗口（`_ugRevealShieldUntil`）须覆盖完整 `ug_defense` 播片及多段牌（如 4 段「和声之盾」）尾段结算（建议 `≥ 2.35s`）；非 UG 主动盾增设 `~0.55s` 防抖防止同张多段牌瞬间叠出 4 组完整复合网穹；`MeshPlayerNode.RenderCurrentFrame()` 复用成员变量 `_reusableSurfaceArrays`，避免每帧重复分配 `Godot.Collections.Array` 触发 GC 卡顿。
+- **大招音效防双响 & 戴安娜音频/死亡统一**：接入大招 `.ogg` 前核查总时长，已包含全程音轨的文件（如 `ux_cure_1/2.ogg` 为 7 秒整轨）仅在起手播放一次，严禁尾段二次补播导致动画结束后重响；戴安娜选人语音取消额外 `+6 dB` 增益，统一采用 `0 dB + AudioEffectHardLimiter` 与兄弟 Mod 对齐，死亡/放弃统一对齐 Layer 92 崩溃 CG 过场。
+- **CFX 异常字段兼容与防守型 UG 原型**：解析 `.cfx` 数值前须做 `unicodedata.normalize("NFKC", ...)`（兼容全角 `z=１` 等字段），并在烘焙白名单跳过空 AABB 图层；防守型 UG 支持「手动打出带格挡牌且跨过累计格挡阈值（`B_before < T && B_before + predictedBlock >= T`）」，`predictedBlock` 纳入多段盾与敏捷/脆弱/拉伸修正并排除被动加盾、自动连锁子牌与 `NoBlockPower`。

@@ -1,18 +1,16 @@
 # 01 · CZN → STS2 角色皮肤通用执行书与美术导演规范（v2.3 · 终版全职业通用）
 
-> 本文保留五个项目的制作记录。涉及的角色工程、参考包及测试驱动需在本地准备，附录中的历史结果仅适用于对应批次。
-
-> [流程导航](../README.md) · [可复制任务模板](prompt.txt)。首版执行完整验收，既有工程按变更范围回归。历史批次仅供对照。
+> 2026-12-16 · [可复制任务模板](prompt.txt)。首版执行完整验收，既有工程按变更范围回归。历史批次仅供对照。
 
 本文件属于 `shared/` 通用文档终版三件套之一，沉淀自 **DahliaDefect（故障机器人）**、**DianaSilent（静默猎手）** 与 **AdelheidNecrobinder（死灵契约师）** 完整实机交付与多轮精修经验，覆盖**多模型分工、参考 DLL 使用边界、源码单一真相、资源解包、外部设计交接包、全套 UI 资产规格、通用美术/动画节奏铁律与视频优先交付门禁**，完全独立于具体角色与职业。
 - 底层引擎 Hook、共享原生「皮肤」设置页协议、PMA 反预乘 / Alpha 感知乘法着色器 / Spine 非标准骨骼与遮罩 / Godot `.ctex` / 伤害同步 / 结束回合背身锁止 / 独立音频崩溃守护详情 → 见 `02_STS2-CZN-Tech-Blueprint.md`
 - 六职业机制模块（含死灵契约师奥斯提随从实战标准）、四层验证金字塔、30fps 零卡顿视频验收标准（含全程大招录制与界面穿透检查）与“单次启动全轮通测”剧本 → 见 `03_STS2-Class-Modules-and-SingleSession-QA.md`
 
 > **v2.1 核心升级（以后做新角色可直接复刻，一次到位零返工）**：
-> 1. **彻底根治立绘/小人发灰脏边与骨骼拧折**：烘焙入 PCK 前**强制检测并执行 Premultiplied Alpha (PMA) → Straight Alpha 反预乘**（覆盖亲密度大厅、本体/篝火小人、背身、特效与崩溃立绘），同步对 `Multiply` 混合改用 Alpha 感知着色器，并完整支持 Spine 3.8 `noRotationOrReflection` / `onlyTranslation`、单骨 IK 与 `clipping` 遮罩时轴裁零；
+> 1. **彻底根治立绘/小人发灰脏边与骨骼拧折**：烘焙入 PCK 前**强制检测并执行 Premultiplied Alpha (PMA) → Straight Alpha 无损反预乘**（覆盖亲密度大厅、本体/篝火小人、背身、特效与崩溃立绘），同步对 `Multiply` 混合改用 Alpha 感知着色器，并完整支持 Spine 3.8 `noRotationOrReflection` / `onlyTranslation`、单骨 IK 与 `clipping` 遮罩时轴裁零；
 > 2. **统一原生设置页与严格 `ZIndex = 0` 分层**：彻底废弃各 Mod 独立的 `F8` 快捷键与角落小按钮，全部统一接入游戏设置顶栏共用 **「皮肤」** 标签页；所有战斗主角与随从节点一律严守 `ZIndex = 0`（仅用子节点顺序控制前后），彻底杜绝小人穿透设置页与地图界面；
 > 3. **三件套 UI 头像与卡片定型**：选人竖版满格卡片（`300×450`）、局内左上角头像（`124×124`）、百科历史记录透明小人头像（`96×96`）；
-> 4. **背身、入场与大招原生复刻一次到位**：强制去除 CZN 背身 `stepped` 阶梯曲线按真 `30fps` 重烘（0 重复卡帧）+ 停留 0ms 后滑出退场 + **结束回合当帧立即锁止防焦点回弹突闪**；入场跳过反向跳变 `enter_ready`；大招对照 `model_data/<id>.srmd` 与共享重定向图集 1:1 复刻画布缩放（如 `1580×720` cover 铺满）、夹心比例与同步淡出，UG 伤害阈值按**单张牌总伤（多段×段数、群攻合算）**判定；
+> 4. **背身、入场与大招原生复刻一次到位**：强制去除 CZN 背身 `stepped` 阶梯曲线按真 `30fps` 重烘（0 重复卡帧）+ 0ms 滑出退场 + **结束回合当帧立即锁止防焦点回弹突闪**；入场跳过反向跳变 `enter_ready`；大招对照 `model_data/<id>.srmd` 与共享重定向图集 1:1 复刻画布缩放（如 `1580×720` cover 铺满）、夹心比例与同步淡出，UG 伤害阈值按**单张牌总伤（多段×段数、群攻合算）**判定；
 > 5. **全时长视频优先验收**：所有动态项在 `evidence/review.html` 必须嵌**真 30fps 实机录屏 + 慢放/逐帧拖动播放器**，且 **UG/UX 大招严禁截断在 30 帧，必须录满全程（按实际时长，示例 150–185 帧）**，并增加战斗中打开地图与设置页的防穿透截图门禁。
 
 ---
@@ -70,7 +68,7 @@
 ## 02 解包与检索：可执行脚本模板
 
 ### 1. 探测与 CZN Asset Ripper 解包模板（PowerShell）
-本地 CLI 路径示例：`<工作区>\build\Release\ChaosZeroNightmareRipper-CLI.exe`；优先运行 `--help` 确认参数。
+本地 CLI 路径示例：`D:\czn-assetripper\build\Release\ChaosZeroNightmareRipper-CLI.exe`；优先运行 `--help` 确认参数。
 - **游戏包常见路径**：
   - 国际服：`ChaosZeroNightmare/bin/appdata/cznlive/data.pack`
   - 国服（实测验证）：`bin/appdata/prod/gameres/manifest.ssra`（伴随同级 `chunks/*.ssrc`）与 `bin/bundle.pack`
@@ -104,7 +102,7 @@ if ($LASTEXITCODE -ne 0) { throw "Review extraction log ($LASTEXITCODE)" }
 - 原件（`raw/`）与运行态产物（`work/`）严格分目录。
 - **Premultiplied Alpha (PMA) → Straight Alpha 必做转换（根治发灰/黑边/脏脸质感）**：
   - CZN 解包出的 Spine `.png`（涵盖 `liveevent_*` 亲密度大厅、`body` 战斗/篝火小人、`backview` 背身、`cfx` 特效以及 `collapse_*.png` 崩溃立绘）默认多为 **PMA 预乘格式**。直接交由 Godot 4 `BlendModeEnum.Mix` 渲染会产生双倍乘暗边、腮红发灰发黑、画面发脏。
-  - **强制标准**：打包入 PCK 前必须逐张检测半透明像素 `max(R,G,B) > A` 占比（`<5%` 即判定为 PMA），执行反预乘 `RGB = clamp(RGB / (A/255), 0, 255)` 转为 Straight Alpha；同时将所有 `Multiply` 混合图层切为 Alpha 感知着色器防透明角黑框（详见 `02` `02）。
+  - **强制标准**：打包入 PCK 前必须逐张检测半透明像素 `max(R,G,B) > A` 占比（`<5%` 即判定为 PMA），执行无损反预乘 `RGB = clamp(RGB / (A/255), 0, 255)` 转为 Straight Alpha；同时将所有 `Multiply` 混合图层切为 Alpha 感知着色器防透明角黑框（详见 `02` `02）。
 - **Spine 3.8 非标准骨骼变换、单骨 IK 与 `clipping` 遮罩审核**：
   - 解包后必须自动扫描 `liveevent_*` 与大招/特效 JSON 是否含非标准 `transform`（`noRotationOrReflection` / `onlyTranslation`，常见于角色头发骨骼，若漏算会导致刘海拧折错位）、`ik` 约束及 `type: "clipping"` 遮罩（如 `1580X720_guide` 遮罩在某时间段缩为 0 面积时必须按帧清空对应 `.bin` 网格，否则会死挡后续图层）。
 - 导出逐帧网格（`CZNM` `.bin`）时，每个 Surface 必须同步保留混合模式标记（`Normal / Add / Multiply`）以从源头杜绝黑框。
@@ -259,3 +257,10 @@ if ($LASTEXITCODE -ne 0) { throw "Review extraction log ($LASTEXITCODE)" }
 ## 统一战斗构图默认值
 
 统一以达莉安正式配置为基准。战斗小人 100%，背身 150%，小人与背身 X/Y 偏移均为 0。保留各角色脚点、站高校准及设置页调节能力。首次启动和恢复默认使用同一组值，已有个人设置优先。1920×1080 逻辑画布背身缩放 1.05（戴安娜的背身基础倍率由 0.70 调至 0.84，150% 档实际缩放 1.26），锚点 (326.4, 845)。同画幅核对悬停和攻击时背身贴底。
+
+## 2026-12-23 · 六职业统一精修与艾瑟娅定型（v2.4）
+
+- **PMA 反预乘必须执行 RGB 边缘扩张（根治贴肤半透明灰线）**：所有 Spine 图集（尤其亲密度大厅 `liveevent_*`）在 PMA → Straight Alpha 转换时，仅对 `A >= 8` 做反预乘（避免 8-bit PMA 在 `A=1..7` 处量化归黑），并对 `A < 8`（含 `A == 0`）执行 **3 轮 8 邻域 RGB 边缘扩张**（保持原 Alpha 不变），严禁将 `A == 0` 置纯黑 `(0,0,0)`。否则 GPU 双线性采样会在 `r_underlash`/`l_underlash` 等贴肤半透明切边上拉出明显的灰色缝线。
+- **选人界面构图定型（六角色统一）**：全六职业移除选人界面小人预览框，仅保留完整亲密度动态大厅与底栏 `300×450` 竖卡；亲密度大厅按主体完整露出原则校准缩放，避免过度放大裁切人物；选人竖卡在 `NCharacterSelectButton.Init`、`DebugUnlock` 与 `NCharacterSelectScreen.SelectCharacter` 三处刷新并带 SkinChanger 后置延迟复刷，确保开局与界面内热切皮肤均稳定显示 `300×450` 竖卡。
+- **护盾立体夹心与自然消散**：护盾按 `SplitByZ` 拆分（地环在人物后、穹顶壳在人物前）做出“人物站在护盾内部”的体感，缩放与落点对照角色官方 PV 复核；结束时串联官方消散层（如 `shield_end`）并叠加透明度/色相渐变，禁止硬切突然消失。
+- **六包统一「皮肤」设置页与 1:1 实时屏幕预览**：全部六职业通过共享源码 `shared/src/CznSettingsShared.cs` 统一滑块范围、布局与默认构图，同时保留各角色独有机制项（如达莉安齐射数、阿黛海特随从样式、罗丝薇瑟换装、艾瑟娅累计格挡 UG 阈值）；在外观栏提供「实时屏幕预览」，开启后全屏半透明黑幕锁定背景、仅点亮外观滑块并在左侧 1:1 实时展示小人与背身（支持试播攻击/施法与 `ESC` / 按钮安全退出）。
